@@ -103,15 +103,19 @@ main{max-width:480px;margin:0 auto;padding:20px 16px 100px;min-height:100vh}
 .phone-input:focus{border-color:var(--red)}
 .btn-search{padding:13px 20px;background:var(--red);color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:'DM Sans',sans-serif}
 .btn-search:active{transform:scale(.97)}
-.result-box{border-radius:var(--radius);padding:18px;margin-top:4px;animation:fadeIn .2s ease}
-.result-danger{background:var(--red-light);border:1.5px solid rgba(230,57,70,0.4)}
-.result-ok{background:var(--green-light);border:1.5px solid rgba(46,204,113,0.4)}
-.result-title{font-size:16px;font-weight:600;margin-bottom:6px}
-.result-danger .result-title{color:#ff6b6b}
-.result-ok .result-title{color:#2ecc71}
-.result-meta{font-size:13px;line-height:1.6}
-.result-danger .result-meta{color:#ffaaaa}
-.result-ok .result-meta{color:#7be0a8}
+/* v 2026.12.04.02 — card esito ricerca telefono: 3 stati (rc-high / rc-warn / rc-ok) */
+.rc{background:var(--tint);border:1px solid var(--line);border-radius:24px;padding:36px 20px 28px;margin-top:4px;text-align:center;box-shadow:0 0 56px -10px var(--glow);animation:fadeIn .2s ease;overflow:hidden}
+.rc-high{--c:var(--red);--tint:#261216;--line:rgba(230,57,70,.35);--glow:rgba(230,57,70,.16)}
+.rc-warn{--c:var(--amber);--tint:#231F15;--line:rgba(243,156,18,.35);--glow:rgba(243,156,18,.14)}
+.rc-ok{--c:var(--green);--tint:#10231D;--line:rgba(46,204,113,.35);--glow:rgba(46,204,113,.14)}
+.rc-spaced{margin-bottom:12px}
+.rc-icon{display:block;width:64px;height:64px;margin:0 auto 20px;color:var(--c);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rc-title{font-family:'DM Mono',monospace;font-weight:500;font-size:clamp(22px,7.6vw,32px);letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;line-height:1.15;color:var(--c);margin-bottom:10px}
+.rc-sub{font-size:14px;line-height:1.5;color:var(--muted)}
+.rc-phone{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;margin-top:14px;font-family:'DM Mono',monospace;font-size:15px;color:var(--muted)}
+.rc-phone svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rc-phone span{min-width:0;overflow-wrap:anywhere}
+.rc-name{margin-top:10px;font-size:13px;color:var(--text);overflow-wrap:anywhere}
 .seg-list{margin-top:12px;display:flex;flex-direction:column;gap:8px}
 .seg-item{background:rgba(230,57,70,0.1);border-radius:var(--radius-sm);padding:10px 12px;font-size:13px;color:#ffaaaa}
 .seg-item strong{display:block;font-weight:600;margin-bottom:2px}
@@ -754,7 +758,7 @@ CREATE POLICY "delete_own" ON professional_uses FOR DELETE USING (auth.uid()=use
     </div>
   </main>
   <div style="text-align:center;padding:16px 0 32px;font-size:10px;color:var(--muted);font-family:'DM Mono',monospace">
-    v 2026.09.25.2
+    v 2026.12.04.02
   </div>
 </div>
 
@@ -1083,6 +1087,26 @@ function cercaRealtime(val){
   _searchTimer=setTimeout(()=>cerca(val),350);
 }
 
+// v 2026.12.04.02 — card esito a 3 livelli (>=3 rischio alto, 1-2 attenzione, 0 ok); icone Lucide inline, stile in .rc-*
+const RC_SHIELD='<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>';
+const RC_PHONE='<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>';
+const RC_STATI={
+  high:{cls:'rc-high',titolo:'Rischio alto',icon:RC_SHIELD+'<path d="m14.5 9.5-5 5"/><path d="m9.5 9.5 5 5"/>'},
+  warn:{cls:'rc-warn',titolo:'Attenzione',icon:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'},
+  ok:{cls:'rc-ok',titolo:'OK',icon:RC_SHIELD+'<path d="m9 12 2 2 4-4"/>'}
+};
+function esitoCard(stato,sub,raw,nome,btn,spaced){
+  const s=RC_STATI[stato];
+  return`<div class="rc ${s.cls}${spaced?' rc-spaced':''}" role="status">
+    <svg class="rc-icon" viewBox="0 0 24 24" aria-hidden="true">${s.icon}</svg>
+    <div class="rc-title">${s.titolo}</div>
+    <div class="rc-sub">${sub}</div>
+    <div class="rc-phone"><svg viewBox="0 0 24 24" aria-hidden="true">${RC_PHONE}</svg><span>${escHtml(raw)}</span></div>
+    ${nome?`<div class="rc-name">👤 ${escHtml(nome)}</div>`:''}
+    ${btn}
+  </div>`;
+}
+
 async function cerca(raw){
   if(!raw) raw=document.getElementById('searchInput').value.trim();
   if(!raw) return;
@@ -1090,18 +1114,10 @@ async function cerca(raw){
   const{data:rows,error}=await SB.from('noshow').select('*').eq('phone',raw).order('created_at',{ascending:false});
   if(error){res.innerHTML='<div class="loading">Errore ricerca.</div>';return}
   if(!rows||rows.length===0){
-    res.innerHTML=`<div class="result-box result-ok" style="text-align:center;padding:28px 20px">
-      <div style="font-size:40px;margin-bottom:12px">✅</div>
-      <div class="result-title" style="font-size:18px">Nessun rischio</div>
-      <div class="result-meta" style="margin-top:6px">Il numero non è nel database</div>
-      <button onclick="mostraCauzioneForm(${escJs(raw)})" style="width:100%;padding:12px;background:var(--red);color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:8px">💳 Richiedi garanzia carta</button>
-    </div>
+    res.innerHTML=esitoCard('ok','Nessuna segnalazione precedente',raw,'',`<button onclick="mostraCauzioneForm(${escJs(raw)})" style="width:100%;padding:12px;background:var(--red);color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:8px">💳 Richiedi garanzia carta</button>`,false)+`
     <div id="cauzioneFormContainer"></div>`;return;
   }
   const ristN=[...new Set(rows.map(r=>r.ristorante).filter(Boolean))].length||1;
-  const risk=rows.length>=3?'ALTO':rows.length>=2?'MEDIO':'BASSO';
-  const riskColor=rows.length>=3?'var(--red)':rows.length>=2?'var(--amber)':'#f39c12';
-  const riskBg=rows.length>=3?'rgba(230,57,70,0.12)':rows.length>=2?'rgba(243,156,18,0.12)':'rgba(243,156,18,0.08)';
   const items=rows.map(r=>{
     const d=r.date?new Date(r.date+'T00:00:00').toLocaleDateString('it-IT'):'—';
     return`<div class="seg-item" style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -1110,13 +1126,8 @@ async function cerca(raw){
     </div>`;
   }).join('');
   const cauzioneBtn = `<button onclick="mostraCauzioneForm(${escJs(raw)})" style="width:100%;padding:12px;background:var(--red);color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px">💳 Richiedi garanzia carta</button>`;
-  res.innerHTML=`<div class="result-box result-danger" style="text-align:center;padding:28px 20px;background:${riskBg};margin-bottom:12px">
-    <div style="font-size:48px;margin-bottom:12px">🛡</div>
-    <div style="font-size:22px;font-weight:700;letter-spacing:2px;color:${riskColor};margin-bottom:6px">RISCHIO ${risk}</div>
-    <div style="font-size:14px;color:var(--muted)">${rows.length} segnalazion${rows.length>1?'i':'e'} da ${ristN} ristorante${ristN!==1?'i':''}</div>
-    ${rows[0].name?`<div style="font-size:13px;color:var(--text);margin-top:8px">👤 ${rows[0].name}</div>`:''}
-    ${cauzioneBtn}
-  </div>
+  const sub=`${rows.length} segnalazion${rows.length>1?'i':'e'} da ${ristN} ristorant${ristN!==1?'i':'e'}`;
+  res.innerHTML=esitoCard(rows.length>=3?'high':'warn',sub,raw,rows[0].name,cauzioneBtn,true)+`
   <div id="cauzioneFormContainer"></div>
   <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;margin-bottom:8px">Storico segnalazioni</div>
   <div class="seg-list">${items}</div>`;
